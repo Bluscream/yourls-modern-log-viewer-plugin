@@ -19,6 +19,10 @@ Displays a premium, fully responsive administration table of detailed click logs
 
 Once activated, go to your YOURLS Admin Panel navigation links and select the new click log viewer page to inspect incoming redirects.
 
+## Screenshots
+
+![](https://i.imgur.com/0qRyaO0.png)
+
 ## Authors
 
 - **Bluscream**
