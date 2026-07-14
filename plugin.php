@@ -97,6 +97,116 @@ function mlv_curl_download( $url, $temp_path ) {
     return false;
 }
 
+function mlv_custom_parse_ua( $ua ) {
+    if ( empty( $ua ) ) {
+        return null;
+    }
+    
+    $rules = [
+        '/equibop\/([0-9.]+)/i' => [
+            'browser' => 'Equibop',
+            'os'      => 'Windows',
+            'device'  => 'Desktop'
+        ],
+        '/Google-Jetski-Antigravity/i' => [
+            'browser' => 'Antigravity Bot',
+            'os'      => 'Service',
+            'device'  => 'Bot'
+        ],
+        '/python-requests/i' => [
+            'browser' => 'Python Requests',
+            'os'      => 'Library',
+            'device'  => 'Bot'
+        ],
+        '/curl/i' => [
+            'browser' => 'cURL',
+            'os'      => 'Library',
+            'device'  => 'Bot'
+        ],
+        '/Go-http-client/i' => [
+            'browser' => 'Go HTTP Client',
+            'os'      => 'Library',
+            'device'  => 'Bot'
+        ],
+        '/Wget/i' => [
+            'browser' => 'Wget',
+            'os'      => 'Library',
+            'device'  => 'Bot'
+        ],
+        '/Discordbot/i' => [
+            'browser' => 'Discord Bot',
+            'os'      => 'Service',
+            'device'  => 'Bot'
+        ],
+        '/Slackbot/i' => [
+            'browser' => 'Slack Bot',
+            'os'      => 'Service',
+            'device'  => 'Bot'
+        ],
+        '/TelegramBot/i' => [
+            'browser' => 'Telegram Bot',
+            'os'      => 'Service',
+            'device'  => 'Bot'
+        ],
+        '/Twitterbot/i' => [
+            'browser' => 'Twitter Bot',
+            'os'      => 'Service',
+            'device'  => 'Bot'
+        ],
+        '/facebookexternalhit/i' => [
+            'browser' => 'Facebook Bot',
+            'os'      => 'Service',
+            'device'  => 'Bot'
+        ],
+        '/Googlebot/i' => [
+            'browser' => 'Googlebot',
+            'os'      => 'Search Engine',
+            'device'  => 'Bot'
+        ],
+        '/Bingbot/i' => [
+            'browser' => 'Bingbot',
+            'os'      => 'Search Engine',
+            'device'  => 'Bot'
+        ],
+        '/YandexBot/i' => [
+            'browser' => 'YandexBot',
+            'os'      => 'Search Engine',
+            'device'  => 'Bot'
+        ],
+        '/Baiduspider/i' => [
+            'browser' => 'Baiduspider',
+            'os'      => 'Search Engine',
+            'device'  => 'Bot'
+        ],
+        '/node-fetch/i' => [
+            'browser' => 'node-fetch',
+            'os'      => 'Library',
+            'device'  => 'Bot'
+        ],
+        '/axios/i' => [
+            'browser' => 'Axios',
+            'os'      => 'Library',
+            'device'  => 'Bot'
+        ],
+        '/Java\//i' => [
+            'browser' => 'Java Client',
+            'os'      => 'Library',
+            'device'  => 'Bot'
+        ],
+    ];
+
+    foreach ( $rules as $pattern => $info ) {
+        if ( preg_match( $pattern, $ua, $matches ) ) {
+            if ( $pattern === '/equibop\/([0-9.]+)/i' && isset( $matches[1] ) ) {
+                $info['browser'] .= ' ' . $matches[1];
+            }
+            return $info;
+        }
+    }
+
+    return null;
+}
+
 // Display the log page
 function mlv_display_log_page() {
     $db_path = mlv_get_db_path();
@@ -364,26 +474,41 @@ HTML;
                 ? '<span class="mlv-badge mlv-badge-geo" style="display: inline-flex; align-items: center;">' . $flag_html . htmlspecialchars( $location_str ) . '</span>'
                 : '<span class="mlv-badge" title="' . htmlspecialchars($debug_info) . '">' . htmlspecialchars( $location_str ) . '</span>';
 
-            // Parse User Agent via WhichBrowser
-            $browser_desc = 'Unknown';
-            $os_desc = 'Unknown';
-            $device_type = 'Unknown';
-            try {
-                $wb = new Parser( $log->user_agent );
-                if ( $wb->browser->name ) {
-                    $browser_desc = $wb->browser->toString();
-                }
-                if ( $wb->os->name ) {
-                    $os_desc = $wb->os->toString();
-                }
-                if ( $wb->device->type ) {
-                    $device_type = ucfirst( $wb->device->type );
-                }
-            } catch ( Exception $e ) {}
+            // Parse User Agent via WhichBrowser + Custom overrides
+            $browser_desc = '';
+            $os_desc = '';
+            $device_type = '';
+            
+            $custom = mlv_custom_parse_ua( $log->user_agent );
+            if ( $custom ) {
+                $browser_desc = $custom['browser'];
+                $os_desc      = $custom['os'];
+                $device_type  = $custom['device'];
+            } else {
+                try {
+                    $wb = new Parser( $log->user_agent );
+                    if ( $wb->browser->name ) {
+                        $browser_desc = $wb->browser->toString();
+                    }
+                    if ( $wb->os->name ) {
+                        $os_desc = $wb->os->toString();
+                    }
+                    if ( $wb->device->type ) {
+                        $device_type = ucfirst( $wb->device->type );
+                    }
+                } catch ( Exception $e ) {}
+            }
 
-            $device_badge = $device_type !== 'Unknown'
+            if ( empty($browser_desc) && !empty($log->user_agent) ) {
+                $trimmed_ua = trim($log->user_agent);
+                $os_desc = mb_strlen($trimmed_ua) > 15 
+                    ? mb_substr($trimmed_ua, 0, 15) . '...' 
+                    : $trimmed_ua;
+            }
+
+            $device_badge = !empty($device_type)
                 ? '<span class="mlv-badge mlv-badge-device">' . htmlspecialchars( $device_type ) . '</span>'
-                : '<span class="mlv-badge">' . htmlspecialchars( $device_type ) . '</span>';
+                : '';
 
             $long_url = !empty($log->long_url) ? trim($log->long_url) : '';
             $url_title = !empty($log->url_title) ? trim($log->url_title) : '';
@@ -398,13 +523,15 @@ HTML;
             }
             $keyword_tooltip = htmlspecialchars($tooltip_text);
 
+            $user_agent = htmlspecialchars( $log->user_agent );
+
             echo <<<HTML
             <tr>
                 <td style="white-space: nowrap;">$click_time</td>
                 <td><strong style="color:#4f46e5; cursor:help;" title="$keyword_tooltip">$keyword</strong></td>
                 <td><a href="https://ipinfo.io/$ip" target="_blank">$ip</a></td>
                 <td>$location_badge</td>
-                <td>
+                <td title="$user_agent" style="cursor: help;">
                     <strong>$browser_desc</strong><br>
                     <span style="font-size: 12px; color:#9ca3af;">$os_desc</span>
                 </td>
@@ -439,6 +566,64 @@ HTML;
             <span>Page <strong>$page</strong> of <strong>$total_pages</strong> ($total_clicks total clicks)</span>
             <a href="$next_link" class="mlv-btn $next_class">Next &rarr;</a>
         </div>
+HTML;
+    }
+
+    // Developer tool: analyze top unparsed user agents from recent database logs
+    $unparsed_list = [];
+    try {
+        $recent_uas = $db->fetchObjects( "SELECT user_agent, COUNT(*) as count FROM `$table_log` GROUP BY user_agent ORDER BY count DESC LIMIT 200" );
+        if ( $recent_uas ) {
+            foreach ( $recent_uas as $row ) {
+                $ua = $row->user_agent;
+                if ( empty( $ua ) ) continue;
+                
+                // If it parses successfully via custom or WhichBrowser, skip
+                if ( mlv_custom_parse_ua( $ua ) ) {
+                    continue;
+                }
+                
+                $wb = new Parser( $ua );
+                if ( !$wb->browser->name ) {
+                    $unparsed_list[] = [
+                        'ua' => $ua,
+                        'count' => $row->count
+                    ];
+                }
+            }
+        }
+    } catch ( Exception $e ) {}
+
+    if ( !empty($unparsed_list) ) {
+        echo <<<HTML
+        <details style="margin-top: 30px; background:#fff; border:1px solid #e5e7eb; border-radius:8px; padding:15px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
+            <summary style="font-weight:600; cursor:pointer; color:#374151;">Developer Tools: Unparsed User Agents</summary>
+            <div style="margin-top: 15px; max-height: 400px; overflow-y: auto;">
+                <p style="font-size:13px; color:#6b7280; margin-bottom:10px;">The following user agents could not be parsed by WhichBrowser. You can add custom regex rules in <code>plugin.php</code> to parse them manually.</p>
+                <table style="width:100%; border-collapse:collapse; font-size:12px; text-align:left;">
+                    <thead>
+                        <tr style="border-bottom:2px solid #e5e7eb; color:#4b5563;">
+                            <th style="padding:6px 10px; width: 80px;">Clicks</th>
+                            <th style="padding:6px 10px;">User Agent String</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+HTML;
+        foreach ( array_slice($unparsed_list, 0, 30) as $item ) {
+            $ua_esc = htmlspecialchars($item['ua']);
+            $count_esc = htmlspecialchars($item['count']);
+            echo <<<HTML
+                        <tr style="border-bottom: 1px solid #f3f4f6;">
+                            <td style="padding:6px 10px; font-weight: bold; color: #4b5563;">$count_esc</td>
+                            <td style="padding:6px 10px; font-family: monospace; word-break: break-all; color: #374151;">$ua_esc</td>
+                        </tr>
+HTML;
+        }
+        echo <<<HTML
+                    </tbody>
+                </table>
+            </div>
+        </details>
 HTML;
     }
 
